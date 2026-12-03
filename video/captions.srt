@@ -1,0 +1,23 @@
+1
+00:00:00,000 --> 00:00:05,500
+Most AI tools suggest a fix. PatchProof proves one.
+
+2
+00:00:05,500 --> 00:00:11,000
+A pagination service returns 11 rows for a page size of 10. Tests are red.
+
+3
+00:00:11,000 --> 00:00:16,500
+PatchProof reranks the repo and puts the faulty file first.
+
+4
+00:00:16,500 --> 00:00:22,000
+SIE classifies the failure, extracts the fix, guardrails screen it.
+
+5
+00:00:22,000 --> 00:00:27,500
+Before: red. After: green. The proof is recorded.
+
+6
+00:00:27,500 --> 00:00:33,200
+Nothing merges without a human. PatchProof: done and proven.
