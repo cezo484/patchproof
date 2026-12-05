@@ -1,5 +1,6 @@
 {
   "task_id": "code-fix-pagination",
+  "adapter": "mock",
   "steps": [
     {
       "step": "rerank",
@@ -19,12 +20,12 @@
       "detail": {
         "passed": false,
         "returncode": 1,
-        "elapsed_ms": 792.6,
+        "elapsed_ms": 78.2,
         "output_tail": [
           "+ [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]",
           "",
           "----------------------------------------------------------------------",
-          "Ran 4 tests in 0.013s",
+          "Ran 4 tests in 0.002s",
           "",
           "FAILED (failures=2)"
         ]
@@ -93,12 +94,12 @@
       "detail": {
         "passed": true,
         "returncode": 0,
-        "elapsed_ms": 1023.3,
+        "elapsed_ms": 77.2,
         "output_tail": [
           "test_second_page_has_page_size_items (test_pagination.PaginationTests.test_second_page_has_page_size_items) ... ok",
           "",
           "----------------------------------------------------------------------",
-          "Ran 4 tests in 0.007s",
+          "Ran 4 tests in 0.000s",
           "",
           "OK"
         ]
@@ -108,12 +109,12 @@
   "tests_before": {
     "passed": false,
     "returncode": 1,
-    "elapsed_ms": 792.6,
+    "elapsed_ms": 78.2,
     "output_tail": [
       "+ [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]",
       "",
       "----------------------------------------------------------------------",
-      "Ran 4 tests in 0.013s",
+      "Ran 4 tests in 0.002s",
       "",
       "FAILED (failures=2)"
     ]
@@ -155,12 +156,12 @@
   "tests_after": {
     "passed": true,
     "returncode": 0,
-    "elapsed_ms": 1023.3,
+    "elapsed_ms": 77.2,
     "output_tail": [
       "test_second_page_has_page_size_items (test_pagination.PaginationTests.test_second_page_has_page_size_items) ... ok",
       "",
       "----------------------------------------------------------------------",
-      "Ran 4 tests in 0.007s",
+      "Ran 4 tests in 0.000s",
       "",
       "OK"
     ]
