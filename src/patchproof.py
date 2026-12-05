@@ -121,8 +121,8 @@ class RealSIEAdapter:
     The API key is read only from the SIE_API_KEY environment variable. The
     default base URL is https://api.superlinked.com; SIE_BASE_URL can override
     it when the console shows a different endpoint for the key. SIE_MODEL can
-    override the default chat model. This adapter is not used unless the CLI
-    is run with --adapter real.
+    override the default chat model. The CLI selects this adapter automatically
+    when SIE_API_KEY is configured, or explicitly with --adapter real.
     """
 
     DEFAULT_BASE_URL = "https://api.superlinked.com"
@@ -307,6 +307,14 @@ def run_demo(cases: list[dict], adapter: SIEAdapter | None = None) -> dict:
     return {"metrics": metrics, "results": results}
 
 
+def select_adapter(name: str = "auto", *, environ: dict | None = None) -> SIEAdapter:
+    """Select real SIE when a key is configured; otherwise use offline mock."""
+    env = os.environ if environ is None else environ
+    if name == "real" or (name == "auto" and env.get("SIE_API_KEY", "").strip()):
+        return RealSIEAdapter(environ=env)
+    return MockSIEAdapter()
+
+
 def load_cases(path: Path) -> list[dict]:
     with path.open() as f:
         data = json.load(f)
@@ -322,13 +330,13 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=None, help="Optional JSON output path")
     parser.add_argument(
         "--adapter",
-        choices=("mock", "real"),
-        default="mock",
-        help="mock is the local default; real calls SIE Serverless and requires SIE_API_KEY",
+        choices=("auto", "mock", "real"),
+        default="auto",
+        help="auto uses SIE Serverless when SIE_API_KEY is set, otherwise the offline mock",
     )
     args = parser.parse_args()
 
-    adapter = RealSIEAdapter() if args.adapter == "real" else MockSIEAdapter()
+    adapter = select_adapter(args.adapter)
     output = run_demo(load_cases(args.cases), adapter)
     text = json.dumps(output, indent=2)
     print(text)
