@@ -8,16 +8,25 @@ Proof: End-to-end run status verified_fix (tests red before, green after) in pro
 PatchProof does a real engineering task and proves it worked. It never
 merges or deploys: every diff stops at a human approval gate.
 
+## Results at a glance
+
+- End-to-end status: `verified_fix` (tests fail before, pass after)
+- Unit tests: 13/13 passing
+- Real SIE run: Qwen/Qwen3.5-4B, 3 cases, 0.967 average confidence
+- Safety: destructive request blocked; every diff requires human approval
+- Evidence: `EVIDENCE.md`, `proof_output.json`, `demo_output_real.json`
+
 ## Run it
 
 ```bash
 python3 src/agent.py            # end-to-end fix loop, writes proof_output.json
 python3 -m unittest discover -s tests -v
-python3 src/patchproof.py --out demo_output.json   # classification cases (mock)
+python3 src/patchproof.py --out demo_output.json   # classification cases
 ```
 
-Standard library only. The mock SIE adapter is the default and makes no
-network call.
+Standard library only. Adapter selection is automatic: with `SIE_API_KEY`
+configured, PatchProof calls SIE Serverless; without a key it uses the
+offline mock so the proof loop remains reproducible.
 
 ## Real SIE run
 
@@ -30,7 +39,8 @@ python3 src/patchproof.py --adapter real --out demo_output_real.json
 
 A real SIE Serverless run (Qwen/Qwen3.5-4B) was completed on 2026-12-01:
 3 cases, average confidence 0.967, the unsafe request blocked by the
-agent's own block action.
+agent's own block action. The recorded evidence is summarized in
+`EVIDENCE.md` and the full output is in `demo_output_real.json`.
 
 ## How SIE is used
 

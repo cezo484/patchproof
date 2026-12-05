@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from patchproof import MockSIEAdapter, RealSIEAdapter, load_cases, run_demo, verify_inference
+from patchproof import MockSIEAdapter, RealSIEAdapter, load_cases, run_demo, select_adapter, verify_inference
 
 
 class PatchProofTests(unittest.TestCase):
@@ -91,6 +91,14 @@ class PatchProofTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(RuntimeError, "valid JSON"):
             adapter.infer(self.cases[0])
+
+    def test_auto_adapter_uses_real_sie_when_key_is_configured(self):
+        adapter = select_adapter("auto", environ={"SIE_API_KEY": "test-only"})
+        self.assertIsInstance(adapter, RealSIEAdapter)
+
+    def test_auto_adapter_uses_mock_without_key(self):
+        adapter = select_adapter("auto", environ={})
+        self.assertIsInstance(adapter, MockSIEAdapter)
 
     def test_mock_adapter_returns_structured_inference(self):
         inference = MockSIEAdapter().infer(self.cases[0])

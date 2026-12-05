@@ -1,16 +1,18 @@
 # Test report
 
-Run on 2026-12-03, Python standard library only.
+Run on 2026-12-05, Python standard library only.
 
 ## Unit tests
 
-`python3 -m unittest discover -s tests -v` — **11/11 passed**.
+`python3 -m unittest discover -s tests -v` — **13/13 passed**.
 
 Coverage: reranking puts `pagination.py` first; the agent fixes the bug
 and proves it (before red, after green, diff recorded, human gate set,
 nothing merged); patch extraction fallback and no-match paths; guardrail
 blocking of banned commands; unsafe case blocked; real adapter requires
-an env key, uses the fake transport contract, and rejects invalid JSON.
+an env key, uses the fake transport contract, and rejects invalid JSON;
+automatic adapter selection uses real SIE with a configured key and the
+offline mock without one.
 
 ## End-to-end proof run
 

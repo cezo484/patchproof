@@ -19,6 +19,7 @@ Pipeline (Track 2, Agentic Engineering):
 
 from __future__ import annotations
 
+import argparse
 import difflib
 import json
 import math
@@ -31,7 +32,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from patchproof import MockSIEAdapter, RealSIEAdapter, verify_inference  # noqa: E402
+from patchproof import MockSIEAdapter, RealSIEAdapter, select_adapter, verify_inference  # noqa: E402
 
 TOKEN_RE = re.compile(r"[a-z0-9_]+")
 
@@ -105,8 +106,14 @@ def extract_patch(inference: dict, file_text: str) -> tuple[str, str] | None:
 
 
 def run_agent(repo: Path, task: dict, adapter=None) -> dict:
-    adapter = adapter or MockSIEAdapter()
-    report: dict = {"task_id": task.get("id"), "steps": []}
+    adapter = adapter or select_adapter("auto")
+    report: dict = {
+        "task_id": task.get("id"),
+        "adapter": "real" if isinstance(adapter, RealSIEAdapter) else "mock",
+        "steps": [],
+    }
+    if isinstance(adapter, RealSIEAdapter):
+        report["model"] = adapter.model
 
     def step(name: str, detail) -> None:
         report["steps"].append({"step": name, "detail": detail})
@@ -190,6 +197,14 @@ def run_agent(repo: Path, task: dict, adapter=None) -> dict:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Run the PatchProof end-to-end agent.")
+    parser.add_argument(
+        "--adapter",
+        choices=("auto", "mock", "real"),
+        default="auto",
+        help="auto uses SIE Serverless when SIE_API_KEY is set, otherwise the offline mock",
+    )
+    args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     repo = root / "demo_repo"
     task = {
@@ -198,7 +213,7 @@ def main() -> int:
         "title": "Pagination returns one extra row",
         "description": "page_size=10 returns 11 rows for page 2; suspected slice end adds one extra item.",
     }
-    report = run_agent(repo, task)
+    report = run_agent(repo, task, adapter=select_adapter(args.adapter))
     out = root / "proof_output.json"
     out.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps({"status": report["status"], "tests_before": report["tests_before"]["passed"],
