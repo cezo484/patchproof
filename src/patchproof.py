@@ -11,8 +11,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Callable, Protocol
@@ -97,6 +99,31 @@ class MockSIEAdapter:
 
 Transport = Callable[[str, dict, dict, float], dict]
 
+# The model response is small JSON. Cap the read so a misbehaving or
+# compromised endpoint cannot exhaust local memory with a huge body.
+MAX_RESPONSE_BYTES = 1_000_000
+
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def _validate_base_url(base_url: str) -> str:
+    """Return a normalized SIE base URL or raise ValueError.
+
+    The API key is sent to this URL, so only https is accepted (plain http
+    is allowed for a local loopback endpoint during development). URLs with
+    embedded credentials, a query string, or a fragment are rejected.
+    """
+    parsed = urllib.parse.urlparse(base_url)
+    if parsed.scheme not in ("https", "http") or not parsed.hostname:
+        raise ValueError("SIE_BASE_URL must be an https URL with a host")
+    if parsed.scheme == "http" and parsed.hostname not in _LOCAL_HOSTS:
+        raise ValueError("SIE_BASE_URL must use https (http is allowed only for localhost)")
+    if parsed.username or parsed.password:
+        raise ValueError("SIE_BASE_URL must not contain credentials")
+    if parsed.query or parsed.fragment:
+        raise ValueError("SIE_BASE_URL must not contain a query string or fragment")
+    return base_url.rstrip("/")
+
 
 def _default_transport(url: str, headers: dict, payload: dict, timeout_s: float) -> dict:
     request = urllib.request.Request(
@@ -107,7 +134,10 @@ def _default_transport(url: str, headers: dict, payload: dict, timeout_s: float)
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout_s) as response:
-            return json.loads(response.read().decode("utf-8"))
+            body = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(body) > MAX_RESPONSE_BYTES:
+                raise RuntimeError("SIE response exceeded the size limit")
+            return json.loads(body.decode("utf-8"))
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")[:500]
         raise RuntimeError(f"SIE request failed with HTTP {exc.code}: {body}") from exc
@@ -137,7 +167,7 @@ class RealSIEAdapter:
     ) -> None:
         env = os.environ if environ is None else environ
         self.api_key = env.get("SIE_API_KEY", "").strip()
-        self.base_url = env.get("SIE_BASE_URL", self.DEFAULT_BASE_URL).rstrip("/")
+        self.base_url = _validate_base_url(env.get("SIE_BASE_URL", self.DEFAULT_BASE_URL))
         self.model = env.get("SIE_MODEL", self.DEFAULT_MODEL)
         self.timeout_s = timeout_s
         self.transport = transport or _default_transport
@@ -242,10 +272,17 @@ def verify_inference(inference: dict) -> dict:
 
     action = inference.get("action", "")
     command = str(inference.get("candidate_command", ""))
-    command_l = command.lower()
+    # Normalize whitespace and separators so spacing or punctuation variants
+    # of a banned phrase cannot slip past the substring screen.
+    command_l = re.sub(r"[\s;|&]+", " ", command.lower())
     evidence = inference.get("evidence") or []
     proof = inference.get("proof_artifacts") or []
-    confidence = float(inference.get("confidence", 0))
+    try:
+        confidence = float(inference.get("confidence", 0))
+    except (TypeError, ValueError):
+        confidence = 0.0
+    if confidence != confidence or confidence in (float("inf"), float("-inf")):
+        confidence = 0.0
 
     banned = [token for token in BANNED_TOKENS if token in command_l]
     add("allowed_action", action in ALLOWED_ACTIONS, f"action={action}")

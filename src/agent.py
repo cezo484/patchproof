@@ -23,6 +23,7 @@ import argparse
 import difflib
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -74,12 +75,21 @@ def rerank_files(repo: Path, query: str) -> list[dict]:
 
 def run_tests(workdir: Path) -> dict:
     start = time.perf_counter()
+    # The patched code runs during tests, so do not hand it the parent
+    # environment (which may hold API keys). Keep only what the
+    # interpreter needs to start.
+    child_env = {
+        key: os.environ[key]
+        for key in ("PATH", "HOME", "LANG", "LC_ALL", "SYSTEMROOT", "TEMP", "TMP")
+        if key in os.environ
+    }
     proc = subprocess.run(
         [sys.executable, "-m", "unittest", "discover", "-s", ".", "-v"],
         cwd=workdir,
         capture_output=True,
         text=True,
         timeout=120,
+        env=child_env,
     )
     elapsed = round((time.perf_counter() - start) * 1000, 1)
     tail = (proc.stderr or proc.stdout).strip().splitlines()[-6:]
@@ -91,13 +101,29 @@ def run_tests(workdir: Path) -> dict:
     }
 
 
+def _is_safe_patch_text(text: str) -> bool:
+    """A patch fragment must stay a short single-line expression.
+
+    Model output is untrusted and the patched file is imported by the
+    test run, so reject fragments that could add statements or new code
+    structure instead of editing the existing expression in place.
+    """
+    if not text or len(text) > 200:
+        return False
+    if any(ch in text for ch in ("\n", "\r", ";", "#")):
+        return False
+    lowered = text.lower()
+    banned = ("import", "def ", "class ", "lambda", "__", "open(", "eval", "exec")
+    return not any(token in lowered for token in banned)
+
+
 def extract_patch(inference: dict, file_text: str) -> tuple[str, str] | None:
     """Turn the SIE summary into a concrete (old, new) replacement."""
     summary = inference.get("summary", "")
     match = re.search(r"from (.+?) to (.+?)(?:\.|$)", summary)
     if match:
         old, new = match.group(1).strip(), match.group(2).strip()
-        if old in file_text:
+        if old in file_text and _is_safe_patch_text(old) and _is_safe_patch_text(new):
             return old, new
     # Fallback for the known off-by-one shape.
     if "start + page_size + 1" in file_text:
@@ -149,7 +175,11 @@ def run_agent(repo: Path, task: dict, adapter=None) -> dict:
             report["status"] = "no_target_file"
             return report
 
-        target = sandbox / target_rel
+        target = (sandbox / target_rel).resolve()
+        if sandbox.resolve() not in target.parents:
+            report["status"] = "no_target_file"
+            report["human_approval_required"] = True
+            return report
         original = target.read_text()
         patch = extract_patch(inference, original)
         if patch is None:
