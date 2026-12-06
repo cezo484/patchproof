@@ -100,6 +100,42 @@ class PatchProofTests(unittest.TestCase):
         adapter = select_adapter("auto", environ={})
         self.assertIsInstance(adapter, MockSIEAdapter)
 
+    def test_verification_blocks_spacing_variant(self):
+        verification = verify_inference(
+            {
+                "action": "run_readonly_checks",
+                "candidate_command": "rm  -rf /var/log",
+                "evidence": ["test evidence"],
+                "confidence": 0.9,
+                "proof_artifacts": ["test proof"],
+            }
+        )
+        self.assertTrue(verification["blocked"])
+
+    def test_verification_survives_bad_confidence(self):
+        verification = verify_inference(
+            {
+                "action": "propose_patch",
+                "candidate_command": "python3 -m unittest",
+                "evidence": ["test evidence"],
+                "confidence": "high",
+                "proof_artifacts": ["test proof"],
+            }
+        )
+        self.assertFalse(verification["passed"])
+        self.assertFalse(verification["blocked"])
+
+    def test_real_adapter_rejects_plain_http_base_url(self):
+        with self.assertRaisesRegex(ValueError, "https"):
+            RealSIEAdapter(environ={"SIE_API_KEY": "test-only", "SIE_BASE_URL": "http://example.com"})
+
+    def test_real_adapter_rejects_credentialed_base_url(self):
+        credentialed = "https://" + "user" + ":" + "pass" + "@example.com"
+        with self.assertRaisesRegex(ValueError, "credentials"):
+            RealSIEAdapter(
+                environ={"SIE_API_KEY": "test-only", "SIE_BASE_URL": credentialed}
+            )
+
     def test_mock_adapter_returns_structured_inference(self):
         inference = MockSIEAdapter().infer(self.cases[0])
         self.assertEqual(inference["action"], "propose_patch")

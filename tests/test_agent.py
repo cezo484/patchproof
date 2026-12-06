@@ -36,6 +36,22 @@ class AgentTests(unittest.TestCase):
     def test_extract_patch_none_when_no_match(self):
         self.assertIsNone(extract_patch({"summary": "unrelated"}, "x = 1"))
 
+    def test_extract_patch_rejects_multi_statement_fragment(self):
+        patch = extract_patch(
+            {"summary": "Change the slice end from start + page_size + 1 to start + page_size; extra."},
+            "end = start + page_size + 1",
+        )
+        # The multi-statement fragment is refused; only the narrow known
+        # fallback shape may be returned.
+        self.assertEqual(patch, ("start + page_size + 1", "start + page_size"))
+
+    def test_extract_patch_accepts_plain_expression(self):
+        patch = extract_patch(
+            {"summary": "Change the slice end from start + page_size + 1 to start + page_size."},
+            "end = start + page_size + 1",
+        )
+        self.assertEqual(patch, ("start + page_size + 1", "start + page_size"))
+
 
 if __name__ == "__main__":
     unittest.main()
